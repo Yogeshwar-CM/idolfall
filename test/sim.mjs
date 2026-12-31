@@ -1,0 +1,14 @@
+// Runs many courses with a player that reacts perfectly, late or not at all.  node test/sim.mjs [runs] [km]
+import { Run, bot, speedAt, FWD } from '../src/sim.js';
+const N = +process.argv[2] || 300, KM = +process.argv[3] || 5; const kinds = {}, forks = { L: 0, R: 0, met: 0 }; let bad = 0, t0 = Date.now();
+function go(seed, o, m) { const r = new Run(seed); let n = 0; while (!r.dead && r.dist < m && n++ < 60 * 1200) { if (o) bot(r, o); r.step(1 / 60); for (const e of r.events) if (e.type === 'turn') { if (e.to.fork) { forks.met++; forks[e.to.from]++; } for (const f of e.to.features) kinds[f.kind] = (kinds[f.kind] || 0) + 1; for (const s of [...r.course.live.values()]) if (s.dist < r.dist - 260) r.course.drop(s.id); } r.events.length = 0; } return r; }
+for (const [name, o, need] of [['perfect', {}, 1], ['late by 0.12 s', { delay: 0.12, late: 0.2 }, 0.99], ['uses power', { power: true }, 1]]) {
+  let ok = 0; const why = {}; for (let i = 0; i < N; i++) { const r = go(i * 7919 + 11, { ...o }, KM * 1000); if (!r.dead) ok++; else { why[r.dead] = (why[r.dead] || 0) + 1; if (Object.values(why).reduce((a, b) => a + b, 0) <= 3) console.log('  ended', name, 'seed', i * 7919 + 11, r.dead, 'at', Math.round(r.dist), 's', r.s.toFixed(1), 'x', r.x.toFixed(2), JSON.stringify(r.seg.features.filter((f) => Math.abs(f.s - r.s) < 25).map((f) => [f.kind, f.a, f.b, f.lanes || f.open]))); } }
+  console.log(name.padEnd(16), ok + '/' + N, 'finished', KM, 'km', JSON.stringify(why)); if (ok < N * need) bad++;
+}
+const idle = [0, 0]; for (let i = 0; i < 200; i++) { const r = go(i, null, 9e9); idle[0] += r.dist; idle[1] = Math.max(idle[1], r.dist); } console.log('no input: average', Math.round(idle[0] / 200), 'm, longest', Math.round(idle[1]), 'm');
+// overlapping course pieces would let you see a path running through another
+let cross = 0, pairs = 0; for (let i = 0; i < 150; i++) { const r = new Run(i + 5000); while (!r.dead && r.dist < 3000) { bot(r, {}); r.step(1 / 60); for (const e of r.events) if (e.type === 'turn') { for (const s of [...r.course.live.values()]) if (s.dist < r.dist - 260) r.course.drop(s.id); const L = [r.seg, ...Object.values(r.seg.next), ...Object.values(r.seg.next).flatMap((q) => Object.values(q.next))]; for (const a of L) for (const b of L) if (a.id < b.id && b.parent !== a.id && a.parent !== b.parent) { pairs++; const A = r.course.box(a.h, a.x, a.z, a.len, 6), B = r.course.box(b.h, b.x, b.z, b.len, 6); if (A[0] < B[2] && A[2] > B[0] && A[1] < B[3] && A[3] > B[1]) cross++; } } r.events.length = 0; } }
+console.log('forks met', forks.met, 'left', forks.L, 'right', forks.R); if (!forks.L || !forks.R) bad++;
+console.log('course overlaps', cross, 'of', pairs); if (cross) bad++;
+console.log('obstacles met', JSON.stringify(kinds), 'speed at 0/1/3/6 km', [0, 1000, 3000, 6000].map((d) => speedAt(d).toFixed(1)).join(' '), (Date.now() - t0) + ' ms'); process.exit(bad ? 1 : 0);

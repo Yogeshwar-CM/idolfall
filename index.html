@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Idolfall</title>
+<meta name="description" content="An endless chase through a drowned jungle temple, with its keeper right behind you. Plays in your browser."><meta name="theme-color" content="#0b0d0a">
+<style>
+@font-face{font-family:Marcellus;src:url(assets/marcellus.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0b0d0a;color:#f2ead8;overflow:hidden;font:400 16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .9s}.title canvas,.run canvas,.over canvas{opacity:1}
+button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer}button:focus-visible,select:focus-visible{outline:2px solid #e8b95a;outline-offset:3px}
+.pane{position:fixed;inset:0;display:none;padding:max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left))}
+h1,h2,.num{font-family:Marcellus,Georgia,serif;font-weight:400}h1{font-size:clamp(52px,8.5vw,112px);line-height:1;letter-spacing:.01em;text-shadow:0 2px 30px #0009}
+.go{font-size:18px;padding:14px 34px;background:#e8b95a;color:#1c1405;border-radius:4px;font-weight:600;transition:background .15s}.go:hover{background:#f5cc74}
+#load{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}#load i{display:block;width:min(260px,60vw);height:2px;background:#ffffff22;overflow:hidden}#load b{display:block;height:100%;background:#e8b95a;transform:scaleX(0);transform-origin:0 0;transition:transform .2s}.title #load,.run #load,.over #load{display:none}#loadT{color:#cfc6b2}
+.title #title{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:20px;padding-left:max(6vw,28px);background:linear-gradient(90deg,#0b0d0ab8,#0b0d0a55 38%,transparent 62%)}#title p{max-width:32ch;text-wrap:balance;color:#e6dcc6;font-size:18px;text-shadow:0 1px 12px #000}.keys{color:#d5cbb6;font-size:15px;text-shadow:0 1px 10px #000}#tBest{color:#e8b95a;font-size:16px;text-shadow:0 1px 10px #000}
+.opt{position:absolute;left:max(6vw,28px);bottom:max(26px,env(safe-area-inset-bottom));display:flex;gap:22px;font-size:14px;color:#d5cbb6}.opt button,.opt select{padding:8px 0;min-height:40px}.opt select option{color:#111}
+#hud{display:none;pointer-events:none}.run #hud{display:block}#score{font-size:clamp(34px,4.4vw,52px);line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 14px #000c}#hud small{display:block;margin-top:6px;font-size:15px;color:#efe6d2;text-shadow:0 1px 8px #000}
+.right{position:absolute;top:max(24px,env(safe-area-inset-top));right:max(28px,env(safe-area-inset-right));display:flex;align-items:center;gap:18px}.coin{display:flex;align-items:center;gap:9px;font-size:26px;text-shadow:0 2px 12px #000c;font-variant-numeric:tabular-nums}.coin img{width:28px;height:28px;border-radius:50%;filter:brightness(1.35) drop-shadow(0 1px 4px #000a)}
+#pauseB{pointer-events:auto;width:44px;height:44px;display:grid;place-items:center;border-radius:4px;background:#0b0d0a66}#pauseB:before{content:"";width:13px;height:16px;border:solid #f2ead8;border-width:0 4px}
+#power{pointer-events:auto;position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(280px,56vw);height:34px;display:block;padding:0}#power i{position:absolute;left:0;right:0;top:15px;height:5px;border-radius:3px;background:#0b0d0a99;overflow:hidden}#power i:after{content:"";position:absolute;inset:0;background:#e8b95a;transform-origin:0 0;transform:scaleX(var(--m,0))}#power.ready i,#power.hot i{box-shadow:0 0 14px #ffbe4dcc}#power span{position:absolute;left:0;right:0;top:-10px;font-size:14px;opacity:0;text-shadow:0 1px 8px #000}#power.ready span{opacity:1}
+.tags{position:absolute;left:max(28px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));font-size:15px;display:flex;flex-direction:column;gap:4px;text-shadow:0 1px 8px #000}#sh{color:#9be8bf}#mg{color:#f3cf7d}
+#hint{position:absolute;left:50%;top:21%;transform:translateX(-50%);width:max-content;max-width:86vw;text-align:center;font-size:18px;padding:9px 16px;background:#0b0d0a8c;border-radius:4px;opacity:0;transition:opacity .25s}#hint.on{opacity:1}
+#danger{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 42%,transparent 52%,#5a0c0499 100%)}
+.over #over{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b0d0a9c;animation:in .5s}.pause #pause{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#0b0d0aa8}@keyframes in{from{opacity:0}}
+h2{font-size:34px}#oScore{font-size:clamp(64px,11vw,120px);line-height:1;font-variant-numeric:tabular-nums}#oNew{color:#e8b95a}#oWhy{color:#e6dcc6;font-size:18px;text-align:center}dl{display:flex;gap:34px;margin:6px 0 12px}dl div{text-align:center}dt{font-size:14px;color:#c9c0ab}dd{margin:0;font-size:24px;font-variant-numeric:tabular-nums}
+@media (max-width:640px){.title #title{justify-content:flex-end;align-items:center;text-align:center;padding-bottom:104px;background:linear-gradient(0deg,#0b0d0ae6,#0b0d0a88 34%,transparent 60%)}.opt{left:0;right:0;justify-content:center}h1{font-size:64px}#title{gap:14px}.go{width:min(300px,100%)}}
+@media (prefers-reduced-motion:reduce){canvas{transition:none}.over #over{animation:none}}
+</style></head><body class="load">
+<canvas id="c" aria-label="Idolfall game"></canvas>
+<div class="pane" id="load"><h2>Idolfall</h2><i><b id="bar"></b></i><p id="loadT">Loading the temple</p></div>
+<div class="pane" id="title"><h1>Idolfall</h1><p>The temple is waking, and its keeper is made of roots and stone. Stay ahead of it.</p><button class="go" id="play">Run</button><div class="keys" id="keys"></div><div id="tBest"></div><div class="opt"><button id="mute" aria-pressed="false">Sound on</button><label>Graphics <select id="qual"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label></div></div>
+<div class="pane" id="hud"><div id="danger"></div><div class="num" id="score">0</div><small id="dist">0 m</small><div class="right"><div class="coin num"><img src="assets/tex/coin_c.webp" alt="Coins"><span id="coins">0</span></div><button id="pauseB" aria-label="Pause"></button></div><div class="tags"><span id="sh" hidden>Jade shield</span><span id="mg" hidden></span></div><div id="hint" role="status"></div><button id="power" aria-label="Use power"><i></i><span id="pw">Power ready</span></button></div>
+<div class="pane" id="pause"><h2>Paused</h2><button class="go" id="resume">Keep running</button></div>
+<div class="pane" id="over"><p id="oWhy"></p><div class="num" id="oScore">0</div><div id="oNew" hidden>New best</div><dl><div><dt>Distance</dt><dd class="num" id="oDist"></dd></div><div><dt>Coins</dt><dd class="num" id="oCoins"></dd></div><div><dt>Best</dt><dd class="num" id="oBest"></dd></div></dl><button class="go" id="again">Run again</button></div>
+<script>document.getElementById('keys').textContent=matchMedia('(pointer: coarse)').matches?'Swipe up to jump, down to slide, sideways to dodge and turn':'Arrow keys or WASD to move, Space for power, P to pause'</script>
+<script>/* Anonymous visit counts with GoatCounter: no cookies, nothing about who you are. The page never waits for it. */
+(function () {
+  window.stat = function () {};
+  if (location.host !== 'yogeshwar-cm.github.io') return;
+  var wait = [], ready = false;
+  function count(o) { if (!ready) { wait.push(o); return; } try { window.goatcounter.count(o); } catch (e) { /* counting must never break the page */ } }
+  window.goatcounter = { no_onload: true, no_events: true };
+  window.stat = function (name) { count({ path: name, title: name, event: true }); };
+  count({});
+  addEventListener('load', function () {
+    var s = document.createElement('script');
+    s.async = true; s.crossOrigin = 'anonymous'; s.src = 'https://gc.zgo.at/count.v5.js';
+    s.integrity = 'sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ';
+    s.setAttribute('data-goatcounter', 'https://yogeshwar.goatcounter.com/count');
+    s.onload = function () { ready = true; wait.splice(0).forEach(count); };
+    document.head.appendChild(s);
+  });
+})();
+(function(){var t=setInterval(function(){if(window.__game){clearInterval(t);window.__game.count=function(n){window.stat('Idolfall: '+n);};}},50);})();</script><script src="game.js?v=856110e7"></script></body></html>

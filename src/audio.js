@@ -1,0 +1,47 @@
+// All sound is made here, live: jungle air, footsteps on stone, the drums that follow your speed, the beast.
+export class Sound {
+  constructor() { this.on = localStorage.getItem('idolfall.sound') !== '0'; }
+  start() {
+    if (this.c) { this.c.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.c = new C(); this.out = c.createGain(); this.out.gain.value = this.on ? 0.85 : 0; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; this.out.connect(comp).connect(c.destination);
+    const n = c.sampleRate * 3; const w = this.white = c.createBuffer(1, n, c.sampleRate), d = w.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const b = this.brown = c.createBuffer(1, n, c.sampleRate), e = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = (l + 0.02 * d[i]) / 1.02; e[i] = l * 3.2; } for (let i = 0; i < 2000; i++) { const k = i / 2000; e[i] = e[i] * k + e[n - 2000 + i] * (1 - k); }
+    const R = this.rev = c.createConvolver(), rb = c.createBuffer(2, c.sampleRate * 1.9, c.sampleRate); for (let k = 0; k < 2; k++) { const q = rb.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } R.buffer = rb; const rg = c.createGain(); rg.gain.value = 0.32; R.connect(rg).connect(this.out);
+    this.music = c.createGain(); this.music.gain.value = 0; this.music.connect(this.out); this.music.connect(R); this.amb = c.createGain(); this.amb.gain.value = 0.55; this.amb.connect(this.out);
+    this.loop(this.brown, 420, 'lowpass', 0.5, this.amb); this.wind = this.loop(this.brown, 700, 'bandpass', 0.0, this.out); this.loop(this.white, 5200, 'bandpass', 0.011, this.amb, 14, 5.3); this.loop(this.white, 6900, 'bandpass', 0.008, this.amb, 18, 7.1); this.fire = this.loop(this.brown, 900, 'lowpass', 0, this.out); this.next = c.currentTime + 0.3; this.beat = 0; this.bird();
+  }
+  loop(buf, f, type, g, to, Q, trem) { const c = this.c, s = c.createBufferSource(), fl = c.createBiquadFilter(), a = c.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = Q || 0.7; a.gain.value = g; s.connect(fl).connect(a).connect(to); s.start(); if (trem) { const o = c.createOscillator(), q = c.createGain(); o.frequency.value = trem; q.gain.value = g * 0.7; o.connect(q).connect(a.gain); o.start(); } return { a, fl }; }
+  set(v) { this.on = v; localStorage.setItem('idolfall.sound', v ? '1' : '0'); if (this.c) this.out.gain.setTargetAtTime(v ? 0.85 : 0, this.c.currentTime, 0.05); }
+  hush(v) { if (this.c) this.out.gain.setTargetAtTime(v || !this.on ? 0 : 0.85, this.c.currentTime, 0.08); }
+  env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  noise(t, f, Q, peak, a, d, type = 'bandpass', f2, wet) { const c = this.c, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.white; fl.type = type; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + a + d); fl.Q.value = Q; this.env(g, t, a, peak, d); s.connect(fl).connect(g); g.connect(this.out); if (wet) g.connect(this.rev); s.start(t, Math.random() * 2); s.stop(t + a + d + 0.05); }
+  tone(t, f, type, peak, a, d, f2, to, wet) { const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + a + d); this.env(g, t, a, peak, d); o.connect(g).connect(to || this.out); if (wet) g.connect(this.rev); o.start(t); o.stop(t + a + d + 0.05); }
+  play(k, v = 1) {
+    if (!this.c || this.c.state !== 'running') return; const t = this.c.currentTime, r = Math.random();
+    if (k === 'step') { this.noise(t, 900 + r * 500, 1.1, 0.16 * v, 0.002, 0.06); this.tone(t, 105 + r * 20, 'sine', 0.22 * v, 0.002, 0.07, 55); this.noise(t + 0.018, 3200, 1.4, 0.045 * v, 0.004, 0.05); }
+    else if (k === 'jump') { this.noise(t, 500, 0.8, 0.16, 0.03, 0.26, 'bandpass', 1500); this.tone(t, 190, 'triangle', 0.07, 0.01, 0.13, 260); }
+    else if (k === 'land') { this.noise(t, 480, 0.8, 0.3, 0.002, 0.13); this.tone(t, 95, 'sine', 0.45, 0.002, 0.14, 42); }
+    else if (k === 'slide') { this.noise(t, 1500, 0.7, 0.26, 0.03, 0.55, 'bandpass', 600); this.noise(t, 4200, 1, 0.07, 0.03, 0.5); }
+    else if (k === 'turn') this.noise(t, 700, 0.9, 0.14, 0.03, 0.2, 'bandpass', 1300);
+    else if (k === 'lane') this.noise(t, 900, 0.9, 0.06, 0.02, 0.12);
+    else if (k === 'coin') { const f = 2050 * Math.pow(2, Math.min(this.run = (t - (this.lc || 0) < 0.45 ? (this.run || 0) + 1 : 0), 7) / 12); this.lc = t; this.tone(t, f, 'sine', 0.085, 0.001, 0.32, 0, null, true); this.tone(t, f * 2.76, 'sine', 0.04, 0.001, 0.16); this.tone(t + 0.045, f * 1.5, 'sine', 0.05, 0.001, 0.26); }
+    else if (k === 'item') { [523, 784, 1047, 1568].forEach((f, i) => this.tone(t + i * 0.06, f, 'triangle', 0.12, 0.005, 0.6, 0, null, true)); }
+    else if (k === 'stumble') { this.noise(t, 260, 0.7, 0.6, 0.002, 0.2); this.tone(t, 85, 'sine', 0.6, 0.002, 0.2, 38); this.noise(t + 0.06, 1200, 0.9, 0.22, 0.01, 0.3); this.roar(t + 0.18, 0.55); }
+    else if (k === 'smash') { this.noise(t, 380, 0.6, 0.75, 0.002, 0.35, 'lowpass', 90, true); this.noise(t + 0.03, 2300, 0.8, 0.22, 0.002, 0.3); this.tone(t, 70, 'sine', 0.7, 0.002, 0.3, 32); }
+    else if (k === 'hit') { this.noise(t, 300, 0.6, 0.9, 0.001, 0.25, 'lowpass', 80, true); this.tone(t, 72, 'sine', 0.9, 0.001, 0.32, 30); }
+    else if (k === 'burn') { this.noise(t, 500, 0.5, 0.6, 0.05, 1.2, 'bandpass', 1400, true); }
+    else if (k === 'fall') { this.noise(t, 400, 0.6, 0.4, 0.3, 1.5, 'bandpass', 1500); }
+    else if (k === 'boost') { this.noise(t, 200, 0.6, 0.5, 0.25, 0.7, 'bandpass', 2600, true); [98, 147, 196].forEach((f) => this.tone(t, f, 'sawtooth', 0.09, 0.08, 1.1, f * 1.5, null, true)); }
+    else if (k === 'ready') [660, 990].forEach((f, i) => this.tone(t + i * 0.09, f, 'sine', 0.11, 0.004, 0.5, 0, null, true));
+    else if (k === 'roar') this.roar(t, v);
+  }
+  roar(t, v) { const c = this.c, g = c.createGain(), sh = c.createWaveShaper(), lp = c.createBiquadFilter(), k = new Float32Array(257); for (let i = 0; i < 257; i++) k[i] = Math.tanh((i / 128 - 1) * 4); sh.curve = k; lp.type = 'lowpass'; lp.frequency.setValueAtTime(380, t); lp.frequency.linearRampToValueAtTime(1250, t + 0.35); lp.frequency.exponentialRampToValueAtTime(260, t + 1.5); this.env(g, t, 0.14, 0.6 * v, 1.35); for (const f of [62, 66.5, 93]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.85, t); o.frequency.linearRampToValueAtTime(f * 1.5, t + 0.35); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 1.5); const m = c.createOscillator(), mg = c.createGain(); m.frequency.value = 23 + Math.random() * 9; mg.gain.value = f * 0.3; m.connect(mg).connect(o.frequency); m.start(t); m.stop(t + 1.7); o.connect(sh); o.start(t); o.stop(t + 1.7); } const n = c.createBufferSource(), ng = c.createGain(); n.buffer = this.brown; ng.gain.value = 1.4; n.connect(ng).connect(sh); n.start(t); n.stop(t + 1.7); sh.connect(lp).connect(g); g.connect(this.out); g.connect(this.rev); }
+  bird() { if (this.c.state === 'running' && this.quiet !== false) { const t = this.c.currentTime + 0.05, f = 1500 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 4), g = 0.012 + Math.random() * 0.014; for (let i = 0; i < n; i++) this.tone(t + i * (0.13 + Math.random() * 0.05), f * (1 + Math.random() * 0.12), 'sine', g, 0.02, 0.1, f * (0.75 + Math.random() * 0.6), this.amb, true); } setTimeout(() => this.bird(), 1800 + Math.random() * 5200); }
+  // speed 0..1, danger 0..1 (beast close), fire 0..1
+  tick(playing, speed, danger, fire) {
+    if (!this.c || this.c.state !== 'running') return; const t = this.c.currentTime; this.music.gain.setTargetAtTime(playing ? 0.5 + danger * 0.25 : 0, t, 0.4); this.wind.a.gain.setTargetAtTime(playing ? 0.12 + speed * 0.3 : 0.05, t, 0.3); this.wind.fl.frequency.setTargetAtTime(500 + speed * 700, t, 0.3); this.fire.a.gain.setTargetAtTime(fire * 0.55, t, 0.1);
+    const bpm = 112 + speed * 40, st = 60 / bpm / 4; if (!playing || this.next < t - 0.5) this.next = Math.max(this.next, t + 0.05);
+    while (playing && this.next < t + 0.12) { const b = this.beat++ % 32, n = this.next, dr = (f, p, d) => { this.tone(n, f * 1.6, 'sine', p, 0.002, d, f, this.music); this.drumN(n, f * 9, p * 0.35); };
+      if ([0, 6, 10, 16, 22, 26, 28].includes(b)) dr(58, 0.95, 0.26); if ([4, 12, 20, 27, 30].includes(b)) dr(104, 0.5, 0.16); if (speed > 0.15 && b % 2 === 0) this.drumN(n, 5200, 0.05 + (b % 4 === 2 ? 0.05 : 0)); if (speed > 0.4 && [2, 7, 14, 18, 23, 29, 31].includes(b)) dr(165, 0.24, 0.1); if (danger > 0.35 && b % 4 === 0) { this.tone(n, 41, 'sine', 0.7 * danger, 0.004, 0.16, 32, this.music); }
+      if (b === 0 || b === 16) { const root = [55, 55, 65.4, 49][Math.floor(this.beat / 32) % 4]; for (const m of [1, 1.5, 2]) this.tone(n, root * m, 'triangle', 0.075, 0.5, st * 17, 0, this.music); } this.next += st; }
+  }
+  drumN(t, f, p) { const c = this.c, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.white; fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = 0.8; this.env(g, t, 0.001, p, 0.045); s.connect(fl).connect(g).connect(this.music); s.start(t, Math.random() * 2, 0.1); }
+}
